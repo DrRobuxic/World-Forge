@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Worldforge — V0.1</title>
+<style>
+  :root{
+    --void:#0a0b12; --panel:#12141f; --panel2:#181b29; --line:#262a3d;
+    --ink:#e8e9f3; --dim:#8a8fa8; --cyan:#6ee7f9; --violet:#a78bfa;
+    --grad: linear-gradient(120deg, var(--cyan), var(--violet));
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;background:var(--void);color:var(--ink);
+    font-family:-apple-system,'Space Grotesk',sans-serif;overflow:hidden;}
+  .mono{font-family:ui-monospace,Menlo,monospace;}
+  #app{height:100%;display:flex;flex-direction:column;}
+
+  #nav{display:none;align-items:center;gap:4px;padding:10px 14px;
+    background:var(--panel);border-bottom:1px solid var(--line);flex-shrink:0;}
+  #nav .brand{font-weight:700;margin-right:auto;font-size:15px;}
+  #nav .brand span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .navbtn{background:none;border:none;color:var(--dim);font-size:12.5px;letter-spacing:.08em;
+    text-transform:uppercase;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600;}
+  .navbtn.active{color:var(--ink);background:var(--panel2);}
+  .navbtn[disabled]{opacity:.35;cursor:not-allowed;}
+
+  #views{flex:1;position:relative;overflow:hidden;}
+  .view{position:absolute;inset:0;display:none;flex-direction:column;overflow:auto;}
+  .view.active{display:flex;}
+
+  .empty{color:var(--dim);text-align:center;padding:60px 20px;font-size:14px;line-height:1.6;}
+  .projcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;
+    display:flex;justify-content:space-between;align-items:center;gap:10px;}
+  .projcard .t{font-weight:600;font-size:14px;}
+  .projcard .s{color:var(--dim);font-size:12px;margin-top:2px;}
+  .smbtn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+    padding:7px 12px;border-radius:8px;font-size:12px;cursor:pointer;}
+  .smbtn:hover{border-color:var(--cyan);}
+  .smbtn[disabled]{opacity:.4;cursor:not-allowed;}
+
+  #createWrap,#homeWrap,#youWrap{max-width:560px;margin:0 auto;width:100%;padding:20px 20px 50px;}
+  #createWrap h1{font-size:19px;margin:0 0 4px;}
+  .sub{color:var(--dim);font-size:13px;}
+  textarea#desc{width:100%;min-height:110px;background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;color:var(--ink);padding:14px;font-size:14px;font-family:inherit;resize:vertical;margin-top:16px;}
+  textarea#desc:focus{outline:none;border-color:var(--cyan);}
+  .stylegrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 20px;}
+  .stylebtn{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;
+    color:var(--dim);font-size:13px;cursor:pointer;text-align:left;}
+  .stylebtn b{display:block;color:var(--ink);font-size:13px;}
+  .stylebtn.sel{border-color:var(--cyan);color:var(--ink);}
+  #genBtn,.primaryBtn{width:100%;background:var(--grad);border:none;color:#08090f;font-weight:700;
+    padding:14px;border-radius:12px;font-size:14px;cursor:pointer;}
+  #genBtn:disabled,.primaryBtn:disabled{opacity:.5;cursor:default;}
+  #genStatus{margin-top:14px;color:var(--dim);font-size:13px;text-align:center;min-height:18px;}
+  .orb{width:56px;height:56px;margin:18px auto 0;border-radius:50%;
+    background:conic-gradient(from 0deg, var(--cyan), var(--violet), var(--cyan));
+    animation:spin 1.1s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  #playTop{padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);
+    display:flex;justify-content:space-between;align-items:center;gap:10px;flex-shrink:0;}
+  #playTop .ttl{font-weight:700;font-size:14px;}
+  #playTop .obj{color:var(--dim);font-size:12px;margin-top:2px;}
+  #canvasWrap{flex:1;position:relative;min-height:0;}
+  #canvasWrap canvas{display:block;width:100%;height:100%;}
+  #hint{position:absolute;bottom:10px;left:12px;color:var(--dim);font-size:11px;
+    background:rgba(10,11,18,.6);padding:5px 9px;border-radius:8px;pointer-events:none;}
+  #playBottom{padding:10px 12px;background:var(--panel);border-top:1px solid var(--line);
+    display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap;}
+  #modInput{flex:1;min-width:120px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+    color:var(--ink);padding:11px 12px;font-size:13.5px;font-family:inherit;}
+  #modBtn,#saveBtn,#publicToggleBtn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+    padding:0 14px;border-radius:10px;font-size:12.5px;cursor:pointer;font-weight:600;}
+  #modBtn{background:var(--grad);color:#08090f;border:none;}
+
+  h2{margin:22px 0 4px;font-size:16px;}
+  h2:first-child{margin-top:0;}
+  .divider{border:none;border-top:1px solid var(--line);margin:26px 0 4px;}
+
+  #view-auth{align-items:center;justify-content:center;padding:24px 16px;}
+  #authCard{max-width:400px;width:100%;padding:32px 28px 28px;text-align:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:20px;
+    box-shadow:0 20px 60px rgba(0,0,0,.35);}
+  #authBrandMark{width:44px;height:44px;border-radius:13px;background:var(--grad);margin:0 auto 16px;
+    box-shadow:0 6px 20px rgba(110,231,249,.25);}
+  #authCard h1{font-size:21px;margin:0 0 4px;font-weight:700;letter-spacing:-.01em;}
+  #authCard .sub{margin-bottom:22px;}
+
+  .googleBtn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;
+    background:#fff;border:1px solid #dadce0;color:#1f1f1f;font-weight:600;font-size:13.5px;
+    padding:11px;border-radius:11px;cursor:pointer;transition:box-shadow .15s ease;}
+  .googleBtn:hover{box-shadow:0 2px 10px rgba(0,0,0,.18);}
+  .googleBtn:active{background:#f8f9fa;}
+  .orDivider{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--dim);font-size:12px;}
+  .orDivider::before,.orDivider::after{content:'';flex:1;height:1px;background:var(--line);}
+
+  #authTabs{display:flex;gap:3px;margin:4px 0 18px;background:var(--panel2);border-radius:11px;padding:3px;}
+  #authTabs button{flex:1;background:none;border:none;color:var(--dim);
+    padding:9px;border-radius:9px;font-size:12.5px;cursor:pointer;font-weight:600;transition:all .15s ease;}
+  #authTabs button.sel{background:var(--panel);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.25);}
+
+  .fieldLabel{display:block;text-align:left;color:var(--dim);font-size:11.5px;font-weight:600;
+    text-transform:uppercase;letter-spacing:.05em;margin:14px 0 6px;}
+  .authField{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:11px;
+    color:var(--ink);padding:12px 14px;font-size:14px;font-family:inherit;transition:border-color .15s ease;}
+  .authField:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(110,231,249,.12);}
+  .authRow2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .pwWrap{position:relative;}
+  .pwWrap .authField{padding-right:56px;}
+  .pwToggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);
+    background:none;border:none;color:var(--dim);font-size:11.5px;font-weight:600;cursor:pointer;padding:6px 8px;}
+  .pwToggle:hover{color:var(--ink);}
+
+  #authCreateBtn,#authLoginBtn{width:100%;background:var(--grad);border:none;color:#08090f;font-weight:700;
+    padding:13px;border-radius:12px;font-size:14px;cursor:pointer;margin-top:20px;transition:opacity .15s ease;}
+  #authCreateBtn:disabled,#authLoginBtn:disabled{opacity:.6;cursor:default;}
+  #guestBtn{width:100%;background:none;border:1px solid var(--line);color:var(--dim);
+    padding:11px;border-radius:12px;font-size:12.5px;cursor:pointer;margin-top:14px;transition:border-color .15s ease;}
+  #guestBtn:hover{border-color:var(--dim);color:var(--ink);}
+  .linkSm{color:var(--cyan);font-size:12.5px;text-decoration:none;}
+  .linkSm:hover{text-decoration:underline;}
+  #authError{font-size:12.5px;margin-top:14px;min-height:16px;line-height:1.5;}
+  #authHint{color:var(--dim);font-size:11px;margin-top:18px;line-height:1.5;}
+
+  .swrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;justify-content:center;}
+  .sw{width:34px;height:34px;border-radius:50%;border:2px solid transparent;cursor:pointer;flex-shrink:0;}
+  .sw.sel{border-color:var(--ink);}
+  .optbtn{background:var(--panel);border:1px solid var(--line);color:var(--dim);border-radius:9px;
+    padding:8px 12px;font-size:12.5px;cursor:pointer;}
+  .optbtn.sel{border-color:var(--cyan);color:var(--ink);}
+
+  #homeHeader{display:flex;align-items:center;gap:12px;margin-bottom:18px;}
+  .avatarChip{width:44px;height:44px;border-radius:50%;flex-shrink:0;background:var(--grad);}
+  #homeGreeting{font-weight:700;font-size:15px;}
+  #worldsList{display:grid;gap:12px;}
+
+  #avatarPreviewWrap{width:180px;height:180px;margin:14px auto 6px;background:var(--panel);
+    border:1px solid var(--line);border-radius:16px;overflow:hidden;}
+  #avatarPreviewWrap canvas{width:100%;height:100%;display:block;}
+  .custRow{margin-top:16px;text-align:left;}
+  .custLabel{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px;}
+  .fieldInput{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    color:var(--ink);padding:11px 12px;font-size:14px;font-family:inherit;margin-top:6px;}
+  #saveAccountBtn{width:100%;background:var(--grad);border:none;color:#08090f;font-weight:700;
+    padding:12px;border-radius:12px;font-size:13.5px;cursor:pointer;margin-top:16px;}
+  .dangerZone{margin-top:22px;display:flex;gap:8px;}
+  .dangerBtn{border-color:#ef4444;color:#ef4444;}
+  #acctIdBadge{display:inline-block;background:var(--panel2);border:1px solid var(--line);
+    border-radius:999px;padding:3px 10px;font-size:11px;color:var(--dim);margin-left:8px;}
+  ::selection{background:var(--violet);color:#08090f;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="nav">
+    <div class="brand">world<span>forge</span></div>
+    <button class="navbtn" data-view="worlds">Home</button>
+    <button class="navbtn" data-view="create" id="navCreate">Create</button>
+    <button class="navbtn" data-view="you">Account</button>
+  </div>
+
+  <div id="views">
+
+    <div class="view active" id="view-auth">
+      <div id="authCard">
+        <div id="authBrandMark"></div>
+        <h1>Worldforge</h1>
+        <div class="sub">Describe a world. AI builds it. Walk in.</div>
+
+        <button id="googleBtn" class="googleBtn">
+          <svg width="18" height="18" viewBox="0 0 18 18" style="flex-shrink:0;">
+            <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.9c1.7-1.57 2.7-3.87 2.7-6.62z"/>
+            <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.9-2.26c-.8.54-1.83.86-3.06.86-2.35 0-4.34-1.59-5.05-3.72H.96v2.33A9 9 0 0 0 9 18z"/>
+            <path fill="#FBBC05" d="M3.95 10.7A5.4 5.4 0 0 1 3.67 9c0-.59.1-1.17.28-1.7V4.97H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.03l2.99-2.33z"/>
+            <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.97l2.99 2.33C4.66 5.17 6.65 3.58 9 3.58z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+        <div class="orDivider"><span>or</span></div>
+
+        <div id="authTabs">
+          <button id="tabSignup" class="sel">Create account</button>
+          <button id="tabLogin">Sign in</button>
+        </div>
+
+        <div id="signupForm">
+          <label class="fieldLabel">Username</label>
+          <input id="suUsername" class="authField" placeholder="Pick a unique username" maxlength="20"/>
+          <label class="fieldLabel">Email</label>
+          <input id="suEmail" class="authField" type="email" placeholder="you@example.com"/>
+          <div class="authRow2">
+            <div>
+              <label class="fieldLabel">Gender</label>
+              <select id="suGender" class="authField">
+                <option value="">Prefer not to say</option>
+                <option>Female</option>
+                <option>Male</option>
+                <option>Non-binary</option>
+              </select>
+            </div>
+            <div>
+              <label class="fieldLabel">Birthdate</label>
+              <input id="suBirthdate" class="authField" type="date"/>
+            </div>
+          </div>
+          <label class="fieldLabel">Password</label>
+          <div class="pwWrap">
+            <input id="suPassword" class="authField" type="password" placeholder="At least 8 characters"/>
+            <button type="button" class="pwToggle" data-target="suPassword">Show</button>
+          </div>
+          <label class="fieldLabel">Confirm password</label>
+          <div class="pwWrap">
+            <input id="suPassword2" class="authField" type="password" placeholder="Retype your password"/>
+            <button type="button" class="pwToggle" data-target="suPassword2">Show</button>
+          </div>
+          <button id="authCreateBtn"><span class="btnLabel">Create account</span></button>
+        </div>
+
+        <div id="loginForm" style="display:none;">
+          <label class="fieldLabel">Email</label>
+          <input id="liEmail" class="authField" type="email" placeholder="you@example.com"/>
+          <label class="fieldLabel">Password</label>
+          <div class="pwWrap">
+            <input id="liPassword" class="authField" type="password" placeholder="Your password"/>
+            <button type="button" class="pwToggle" data-target="liPassword">Show</button>
+          </div>
+          <button id="authLoginBtn"><span class="btnLabel">Sign in</span></button>
+          <div style="text-align:center;margin-top:12px;">
+            <a href="#" id="forgotPasswordLink" class="linkSm">Forgot password?</a>
+          </div>
+          <button id="resendConfirmBtn" class="smbtn" style="width:100%;margin-top:10px;display:none;">Resend confirmation email</button>
+        </div>
+
+        <button id="guestBtn">Continue as guest — play only, no saving</button>
+        <div id="authError"></div>
+        <div id="authHint">Single-device prototype account backed by Supabase Auth — real password hashing and unique-username enforcement, no cross-app identity beyond this project.</div>
+      </div>
+    </div>
+
+    <div class="view" id="view-worlds">
+      <div id="homeWrap">
+        <div id="homeHeader">
+          <div class="avatarChip" id="homeAvatarChip"></div>
+          <div>
+            <div id="homeGreeting">Welcome</div>
+            <div class="sub" id="homeSub">Your worlds</div>
+          </div>
+          <button class="smbtn" id="homeCreateBtn" style="margin-left:auto;">+ New world</button>
+        </div>
+        <div id="worldsList"></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-create">
+      <div id="createWrap">
+        <h1>Describe a world</h1>
+        <div class="sub">Say what it is. The AI builds a structured world you can walk into.</div>
+        <textarea id="desc" placeholder="e.g. A small haunted spaceship where I have to find the missing crew before the oxygen runs out."></textarea>
+        <div class="stylegrid" id="styleGrid"></div>
+        <button id="genBtn">Generate</button>
+        <div id="genStatus"></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-play">
+      <div id="playTop">
+        <div>
+          <div class="ttl" id="playTitle">—</div>
+          <div class="obj" id="playObjective">—</div>
+        </div>
+        <button class="smbtn" id="backBtn">← Home</button>
+      </div>
+      <div id="canvasWrap">
+        <div id="hint">WASD / arrows to move</div>
+      </div>
+      <div id="playBottom">
+        <input id="modInput" placeholder="Change something…"/>
+        <button id="modBtn">Send</button>
+        <button id="saveBtn">Save</button>
+        <button id="publicToggleBtn">Make public</button>
+      </div>
+    </div>
+
+    <div class="view" id="view-you">
+      <div id="youWrap">
+        <h2>Your avatar</h2>
+        <div class="sub" id="avatarNote">Persistent identity — same items, restyled per world.</div>
+        <div id="avatarPreviewWrap"><canvas id="avatarPreviewCanvas"></canvas></div>
+        <div id="avatarControls">
+          <div class="custRow"><div class="custLabel">Body color</div><div class="swrow" id="bodyColorRow"></div></div>
+          <div class="custRow"><div class="custLabel">Accent color</div><div class="swrow" id="accentColorRow"></div></div>
+          <div class="custRow"><div class="custLabel">Head shape</div><div class="swrow" id="headShapeRow"></div></div>
+          <div class="custRow"><div class="custLabel">Accessory</div><div class="swrow" id="accessoryRow"></div></div>
+        </div>
+
+        <hr class="divider"/>
+        <h2>Account <span id="acctIdBadge" style="display:none;"></span></h2>
+        <div id="accountFields">
+          <div class="custRow"><div class="custLabel">Display name</div><input id="accountUsername" class="fieldInput"/></div>
+          <div class="custRow"><div class="custLabel">Email</div><div class="sub" id="acctEmail" style="margin-top:6px;">—</div></div>
+        </div>
+        <button id="saveAccountBtn">Save changes</button>
+        <div id="accountStatus" class="sub" style="margin-top:8px;"></div>
+        <div class="dangerZone">
+          <button class="smbtn" id="signOutBtn">Sign out</button>
+          <button class="smbtn dangerBtn" id="deleteAccountBtn" style="display:none;">Delete account</button>
+        </div>
+        <div id="guestNotice" class="sub" style="display:none;margin-top:10px;">You're browsing as a guest. Create an account to customize your avatar, build worlds, and save progress.</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ================= SUPABASE ================= */
+const SUPABASE_URL = "https://npeavvruhhnkhinzwlds.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5wZWF2dnJ1aGhua2hpbnp3bGRzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgwMjAxMDAsImV4cCI6MjEwMzU5NjEwMH0.K5VaOM6KeKbaYAatGqTVP_ETd0ZpO8qq05wmrLUE5Kw";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let session = null;       // Supabase auth session (real accounts only)
+let profile = null;       // row from public.profiles
+let isGuest = false;
+
+/* NOTE: world generation is fully local now (see PROCEDURAL WORLD GENERATOR below) —
+   no external AI API, no account, no cost. The ai-proxy Edge Function still exists in
+   Supabase but is unused; safe to ignore or delete later. */
+
+async function loadProfile(){
+  const { data, error } = await sb.from('profiles').select('*').eq('id', session.user.id).single();
+  if(error) throw error;
+  profile = data;
+}
+async function saveProfile(fields){
+  const { data, error } = await sb.from('profiles').update(fields).eq('id', session.user.id).select().single();
+  if(error) throw error;
+  profile = data;
+}
+
+async function listWorlds(){
+  if(isGuest){
+    const { data, error } = await sb.from('worlds').select('*').eq('is_public', true).order('updated_at', {ascending:false});
+    if(error) throw error;
+    return data||[];
+  }
+  const { data, error } = await sb.from('worlds').select('*').eq('owner_id', session.user.id).order('updated_at', {ascending:false});
+  if(error) throw error;
+  return data||[];
+}
+async function createWorldRow(spec){
+  const { data, error } = await sb.from('worlds').insert({
+    owner_id: session.user.id, title: spec.title, style: spec.style, spec, versions:[spec]
+  }).select().single();
+  if(error) throw error;
+  return data;
+}
+async function updateWorldRow(row, newSpec){
+  const versions = (row.versions||[]).concat([newSpec]);
+  const { data, error } = await sb.from('worlds').update({
+    spec:newSpec, title:newSpec.title, style:newSpec.style, versions, updated_at:new Date().toISOString()
+  }).eq('id', row.id).select().single();
+  if(error) throw error;
+  return data;
+}
+async function togglePublic(row){
+  const { data, error } = await sb.from('worlds').update({is_public: !row.is_public}).eq('id', row.id).select().single();
+  if(error) throw error;
+  return data;
+}
+
+/* ================= STYLE PRESETS ================= */
+const STYLES = {
+  blocky:    {label:"Blocky",    desc:"Flat, low-poly, primary colors", bg:0x1a1a24, fog:0x1a1a24, ambient:0.9, dir:0.6, flat:true},
+  cartoon:   {label:"Cartoon",   desc:"Bright, saturated, playful",     bg:0x1b2333, fog:0x1b2333, ambient:1.1, dir:0.8, flat:false},
+  stylized:  {label:"Stylized",  desc:"Soft pastel, gentle lighting",   bg:0x14161f, fog:0x14161f, ambient:0.8, dir:0.5, flat:false},
+  realistic: {label:"Realistic", desc:"Muted tones, dramatic light",    bg:0x0c0d13, fog:0x0c0d13, ambient:0.35,dir:1.2, flat:false},
+};
+let selectedStyle = "stylized";
+
+/* ================= AVATAR ================= */
+const DEFAULT_AVATAR = {bodyColor:"#6ee7f9", accent:"#a78bfa", headShape:"round", accessory:"none"};
+const BODY_COLORS = ["#6ee7f9","#a78bfa","#f472b6","#4ade80","#facc15","#ff6b6b","#e2e8f0"];
+const ACCENT_COLORS = ["#a78bfa","#6ee7f9","#facc15","#ff6b6b","#4ade80","#f472b6","#ffffff"];
+const HEAD_SHAPES = [["round","Round"],["square","Square"],["tall","Tall"]];
+const ACCESSORIES = [["none","None"],["hat","Hat"],["cape","Cape"],["antenna","Antenna"]];
+
+function currentAvatar(){ return (profile && profile.avatar) || DEFAULT_AVATAR; }
+
+function buildAvatarMesh(avatar, styleKey){
+  const st = STYLES[styleKey] || STYLES.stylized;
+  const flat = st.flat;
+  const group = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({color:avatar.bodyColor||DEFAULT_AVATAR.bodyColor, flatShading:flat});
+  const accentMat = new THREE.MeshStandardMaterial({color:avatar.accent||DEFAULT_AVATAR.accent, flatShading:flat});
+  const body = (styleKey==='blocky')
+    ? new THREE.Mesh(new THREE.BoxGeometry(0.7,0.85,0.4), bodyMat)
+    : new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.4,0.85,flat?8:16), bodyMat);
+  group.add(body);
+  const headSize = 0.42, shape = avatar.headShape || 'round';
+  let head;
+  if(shape==='square' || styleKey==='blocky') head = new THREE.Mesh(new THREE.BoxGeometry(headSize,headSize,headSize), bodyMat);
+  else if(shape==='tall') head = new THREE.Mesh(new THREE.CylinderGeometry(headSize*0.5, headSize*0.5, headSize*1.3, flat?6:16), bodyMat);
+  else head = new THREE.Mesh(new THREE.SphereGeometry(headSize*0.55, flat?8:16, flat?6:12), bodyMat);
+  head.position.y = 0.52;
+  group.add(head);
+  const acc = avatar.accessory || 'none';
+  if(acc==='hat'){ const hat = new THREE.Mesh(new THREE.ConeGeometry(0.28,0.32, flat?6:16), accentMat); hat.position.y=0.52+headSize*0.55; group.add(hat); }
+  else if(acc==='cape'){ const cape = new THREE.Mesh(new THREE.BoxGeometry(0.55,0.75,0.08), accentMat); cape.position.set(0,0.08,-0.24); group.add(cape); }
+  else if(acc==='antenna'){
+    const stalk=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.28,6), accentMat); stalk.position.y=0.52+headSize*0.5+0.14;
+    const tip=new THREE.Mesh(new THREE.SphereGeometry(0.06,8,8), accentMat); tip.position.y=0.52+headSize*0.5+0.28;
+    group.add(stalk); group.add(tip);
+  }
+  return group;
+}
+
+let previewRenderer, previewScene, previewCamera, previewMesh;
+function initAvatarPreview(){
+  const canvas = document.getElementById('avatarPreviewCanvas');
+  previewRenderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  previewScene = new THREE.Scene();
+  previewCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 20);
+  previewCamera.position.set(0,0.7,2.4); previewCamera.lookAt(0,0.4,0);
+  previewScene.add(new THREE.AmbientLight(0xffffff,1));
+  const dl = new THREE.DirectionalLight(0xffffff,0.8); dl.position.set(3,5,4); previewScene.add(dl);
+  refreshAvatarPreview();
+  (function loop(){
+    requestAnimationFrame(loop);
+    if(previewMesh) previewMesh.rotation.y += 0.012;
+    const wrap = document.getElementById('avatarPreviewWrap');
+    if(wrap && wrap.clientWidth){
+      previewRenderer.setSize(wrap.clientWidth, wrap.clientHeight, false);
+      previewCamera.aspect = wrap.clientWidth/wrap.clientHeight;
+      previewCamera.updateProjectionMatrix();
+    }
+    previewRenderer.render(previewScene, previewCamera);
+  })();
+}
+function refreshAvatarPreview(){
+  if(!previewScene) return;
+  if(previewMesh) previewScene.remove(previewMesh);
+  previewMesh = buildAvatarMesh(currentAvatar(), selectedStyle);
+  previewMesh.position.y = -0.35;
+  previewScene.add(previewMesh);
+}
+function buildSwatchRow(containerId, colors, avatarKey){
+  const row = document.getElementById(containerId); row.innerHTML='';
+  colors.forEach(c=>{
+    const el = document.createElement('div');
+    el.className = 'sw'+(currentAvatar()[avatarKey]===c?' sel':'');
+    el.style.background = c;
+    el.addEventListener('click', async ()=>{
+      if(isGuest) return;
+      const avatar = Object.assign({}, currentAvatar(), {[avatarKey]:c});
+      await saveProfile({avatar});
+      row.querySelectorAll('.sw').forEach(x=>x.classList.remove('sel'));
+      el.classList.add('sel');
+      refreshAvatarPreview();
+    });
+    row.appendChild(el);
+  });
+}
+function buildOptionRow(containerId, options, avatarKey){
+  const row = document.getElementById(containerId); row.innerHTML='';
+  options.forEach(([val,label])=>{
+    const el = document.createElement('button');
+    el.className = 'optbtn'+(currentAvatar()[avatarKey]===val?' sel':'');
+    el.textContent = label;
+    el.addEventListener('click', async ()=>{
+      if(isGuest) return;
+      const avatar = Object.assign({}, currentAvatar(), {[avatarKey]:val});
+      await saveProfile({avatar});
+      row.querySelectorAll('.optbtn').forEach(x=>x.classList.remove('sel'));
+      el.classList.add('sel');
+      refreshAvatarPreview();
+    });
+    row.appendChild(el);
+  });
+}
+
+/* ================= PROCEDURAL WORLD GENERATOR (no API — deterministic, free, offline) ================= */
+function titleFromDesc(desc, fallback){
+  const words = desc.trim().split(/\s+/).filter(w=>w.length>3).slice(0,3);
+  if(words.length<2) return fallback;
+  return words.map(w=>w[0].toUpperCase()+w.slice(1).toLowerCase()).join(' ');
+}
+function capitalize(s){ return s.replace(/\b\w/g, ch=>ch.toUpperCase()); }
+function randomColor(){ const c=['#ff6b6b','#ffd166','#6ee7f9','#a78bfa','#4ade80','#f472b6','#94a3b8']; return c[Math.floor(Math.random()*c.length)]; }
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+/* Themes: each has a match regex, a room-name pool, a color palette, curated
+   default set-pieces, and an objective template with {target}/{threat} slots. */
+const THEMES = [
+  {key:'spaceship', match:/ship|spaceship|space|station|astronaut|alien|cosmos|orbit|derelict/,
+    rooms:['Airlock','Cargo Bay','Reactor Room','Crew Quarters','Bridge','Med Bay'],
+    palette:['#3a3f55','#33384c','#454b66'], fallbackTitle:"Derelict Signal",
+    props:[{key:'reactor',x:0,z:0,shape:'cylinder',size:2,color:'#ff6b6b',label:'Reactor Core'},{key:'locker',x:0,z:0,shape:'box',size:1,color:'#ffd166',label:'Locker'}],
+    objective:"Find {target} before {threat}.", target:"the missing crew", threat:"life support runs out"},
+  {key:'haunted', match:/haunt|ghost|horror|manor|mansion|dark|scary|cursed|spooky/,
+    rooms:['Entry Hall','Library','Cellar','Attic','Parlor','Crypt'],
+    palette:['#2a2433','#241f2c','#332a3d'], fallbackTitle:"The Hollow Manor",
+    props:[{key:'candle',x:0,z:0,shape:'cone',size:1.2,color:'#8b5cf6',label:'Flickering Candle'},{key:'orb',x:0,z:0,shape:'sphere',size:0.5,color:'#f472b6',label:'Strange Orb'}],
+    objective:"Uncover {target} before {threat}.", target:"the manor's secret", threat:"the ghosts notice you"},
+  {key:'survival', match:/island|arctic|survival|castaway|shipwreck|crash|stranded/,
+    rooms:['Camp Shelter','Wreckage','Supply Cache','Lookout Point'],
+    palette:['#3b4a5a','#425568','#516375'], fallbackTitle:"Frostbound Shore",
+    props:[{key:'fuselage',x:0,z:0,shape:'cylinder',size:1.6,color:'#94a3b8',label:'Broken Fuselage'},{key:'crate',x:0,z:0,shape:'box',size:0.8,color:'#f59e0b',label:'Supply Crate'}],
+    objective:"Survive and {target} before {threat}.", target:"signal for rescue", threat:"the storm arrives"},
+  {key:'floatingcity', match:/floating city|sky city|kingdom|castle|fantasy realm|spires/,
+    rooms:['Grand Plaza','Spire Tower','Throne Room','Market Square'],
+    palette:['#3d3466','#463b73','#524689'], fallbackTitle:"Skybound Spires",
+    props:[{key:'statue',x:0,z:0,shape:'cone',size:2,color:'#facc15',label:'Guardian Statue'},{key:'crystal',x:0,z:0,shape:'sphere',size:0.7,color:'#38bdf8',label:'Floating Crystal'}],
+    objective:"Explore and {target} before {threat}.", target:"find the missing guardian", threat:"the spire cracks"},
+  {key:'underwater', match:/underwater|ocean|sea|reef|submarine|atlantis|deep sea/,
+    rooms:['Dive Chamber','Coral Cavern','Sunken Hall','Pressure Lock'],
+    palette:['#123a4a','#154a5c','#1c5f74'], fallbackTitle:"The Sunken Vault",
+    props:[{key:'coral',x:0,z:0,shape:'cone',size:1.4,color:'#f472b6',label:'Coral Spire'},{key:'chest',x:0,z:0,shape:'box',size:1,color:'#facc15',label:'Sunken Chest'}],
+    objective:"Explore and {target} before {threat}.", target:"find the sunken vault", threat:"the hull pressure fails"},
+  {key:'jungle', match:/jungle|rainforest|temple|ancient ruins|amazon|overgrown/,
+    rooms:['Overgrown Path','Ancient Temple','Hidden Shrine','Vine Bridge'],
+    palette:['#22432c','#2c5636','#356b41'], fallbackTitle:"Temple of Vines",
+    props:[{key:'shrine',x:0,z:0,shape:'box',size:1.4,color:'#a8a29e',label:'Ancient Shrine'},{key:'idol',x:0,z:0,shape:'cone',size:1,color:'#facc15',label:'Golden Idol'}],
+    objective:"Explore and {target} before {threat}.", target:"find the temple's heart", threat:"the ruins collapse"},
+  {key:'cyberpunk', match:/cyberpunk|neon|hacker|cyber|dystopia|megacity|corporate tower/,
+    rooms:['Neon Alley','Server Vault','Rooftop Access','Black Market'],
+    palette:['#1a1a2e','#2b1a3d','#0f2a3d'], fallbackTitle:"Neon Vault",
+    props:[{key:'console',x:0,z:0,shape:'box',size:1.1,color:'#22d3ee',label:'Data Console'},{key:'drone',x:0,z:0,shape:'sphere',size:0.5,color:'#f87171',label:'Security Drone'}],
+    objective:"Infiltrate and {target} before {threat}.", target:"steal the data core", threat:"security locks down"},
+  {key:'lab', match:/lab|laboratory|experiment|scientist|research facility|containment/,
+    rooms:['Entry Bay','Test Chamber','Containment Cell','Control Room'],
+    palette:['#20303a','#25404d','#2c4f5e'], fallbackTitle:"Containment Breach",
+    props:[{key:'tank',x:0,z:0,shape:'cylinder',size:1.6,color:'#4ade80',label:'Containment Tank'},{key:'terminal',x:0,z:0,shape:'box',size:1,color:'#38bdf8',label:'Lab Terminal'}],
+    objective:"Investigate and {target} before {threat}.", target:"contain the experiment", threat:"containment fails"},
+  {key:'pirate', match:/pirate|treasure|galleon|buccaneer|shipwreck cove/,
+    rooms:["Main Deck","Captain's Quarters","Cargo Hold","Crow's Nest"],
+    palette:['#3b2a1d','#4a3524','#5c422c'], fallbackTitle:"The Salt Wake",
+    props:[{key:'treasure',x:0,z:0,shape:'box',size:1,color:'#facc15',label:'Treasure Chest'},{key:'cannon',x:0,z:0,shape:'cylinder',size:1.2,color:'#57534e',label:'Cannon'}],
+    objective:"Find {target} before {threat}.", target:"the buried treasure", threat:"the tide turns"},
+  {key:'volcano', match:/volcano|lava|magma|eruption|molten/,
+    rooms:['Ash Ridge','Lava Tunnel','Obsidian Cave','Crater Rim'],
+    palette:['#3d1f1a','#4d2620','#5e2f26'], fallbackTitle:"Crater's Edge",
+    props:[{key:'lavapool',x:0,z:0,shape:'cylinder',size:1.8,color:'#ff6b6b',label:'Lava Pool'},{key:'obsidian',x:0,z:0,shape:'cone',size:1.2,color:'#1c1917',label:'Obsidian Spire'}],
+    objective:"Explore and {target} before {threat}.", target:"reach the crater's core", threat:"the volcano erupts"},
+  {key:'candy', match:/candy|sweet|whimsical|dessert|sugar/,
+    rooms:['Gumdrop Garden','Chocolate Falls','Candy Cane Forest','Lollipop Field'],
+    palette:['#f472b6','#fb923c','#facc15'], fallbackTitle:"Sugarspun Fields",
+    props:[{key:'lollipop',x:0,z:0,shape:'cone',size:1,color:'#f472b6',label:'Giant Lollipop'},{key:'gumdrop',x:0,z:0,shape:'sphere',size:0.8,color:'#4ade80',label:'Gumdrop'}],
+    objective:"Explore and {target}.", target:"find the sugar crystal", threat:""},
+  {key:'generic', match:/$^/,
+    rooms:['Starting Area','Unknown Structure','Open Field','Mystery Chamber'],
+    palette:['#3a3f55','#33384c','#454b66'], fallbackTitle:"Uncharted World",
+    props:[{key:'mystery',x:0,z:0,shape:'sphere',size:1,color:'#6ee7f9',label:'Mystery Object'}],
+    objective:"Explore and {target}.", target:"see what's here", threat:""}
+];
+
+/* Common nouns players type get recognized and rendered as their own prop,
+   even outside the matched theme — this is what makes generation feel like
+   it's actually listening to specific words in the description. */
+const NOUN_PROPS = {
+  dragon:{shape:'cone',color:'#ef4444',size:2.2,label:'Dragon'},
+  robot:{shape:'box',color:'#94a3b8',size:1.4,label:'Robot'},
+  alien:{shape:'sphere',color:'#4ade80',size:1,label:'Alien'},
+  monster:{shape:'cone',color:'#f87171',size:1.8,label:'Monster'},
+  creature:{shape:'cone',color:'#f87171',size:1.6,label:'Creature'},
+  ghost:{shape:'sphere',color:'#c4b5fd',size:0.8,label:'Ghost'},
+  guard:{shape:'cylinder',color:'#64748b',size:1.2,label:'Guard'},
+  statue:{shape:'cylinder',color:'#a8a29e',size:1.6,label:'Statue'},
+  crystal:{shape:'sphere',color:'#67e8f9',size:0.7,label:'Crystal'},
+  gem:{shape:'sphere',color:'#67e8f9',size:0.5,label:'Gem'},
+  throne:{shape:'box',color:'#d4af37',size:1.3,label:'Throne'},
+  key:{shape:'box',color:'#fde68a',size:0.4,label:'Key'},
+  door:{shape:'box',color:'#78350f',size:1.5,label:'Locked Door'},
+  vault:{shape:'box',color:'#57534e',size:1.8,label:'Vault'},
+  fountain:{shape:'cylinder',color:'#38bdf8',size:1.2,label:'Fountain'},
+  machine:{shape:'box',color:'#22d3ee',size:1.1,label:'Machine'},
+  computer:{shape:'box',color:'#22d3ee',size:1,label:'Computer'},
+  portal:{shape:'cylinder',color:'#a78bfa',size:1.5,label:'Portal'},
+  beacon:{shape:'sphere',color:'#6ee7f9',size:0.6,label:'Beacon'},
+  reactor:{shape:'cylinder',color:'#ff6b6b',size:2,label:'Reactor Core'},
+  crew:{shape:'sphere',color:'#fbbf24',size:0.6,label:'Survivor'},
+  prisoner:{shape:'sphere',color:'#fbbf24',size:0.6,label:'Prisoner'},
+  bomb:{shape:'sphere',color:'#1c1917',size:0.9,label:'Bomb'},
+  cage:{shape:'box',color:'#78716c',size:1.3,label:'Cage'},
+  altar:{shape:'box',color:'#a8a29e',size:1.4,label:'Altar'}
+};
+
+const NUM_WORDS = {one:1,two:2,three:3,four:4,five:5,six:6};
+
+function extractTarget(desc, theme){
+  const m = desc.match(/\b(?:find|rescue|locate|save)\s+(?:the |a |an )?([a-z0-9' ]{2,40}?)(?:\s+before|\s+while|\s+so|\.|,|$)/i);
+  if(m) return m[1].trim();
+  return theme.target;
+}
+function extractThreat(desc, theme){
+  const m = desc.match(/\bbefore\s+(?:the )?([a-z0-9' ]{2,40}?)(?:\.|,|$)/i);
+  if(m) return m[1].trim();
+  return theme.threat;
+}
+function extractRoomCount(desc){
+  const digitMatch = desc.match(/\b([2-6])\s+(rooms|areas|chambers|zones)\b/i);
+  if(digitMatch) return parseInt(digitMatch[1],10);
+  for(const w in NUM_WORDS){
+    if(new RegExp('\\b'+w+'\\s+(rooms|areas|chambers|zones)\\b','i').test(desc)) return NUM_WORDS[w];
+  }
+  return 2 + Math.floor(Math.random()*3); // 2-4
+}
+
+function buildLocalSpec(desc, style){
+  const d = desc.toLowerCase();
+  const theme = THEMES.find(t=>t.match.test(d)) || THEMES[THEMES.length-1];
+  const roomCount = Math.min(extractRoomCount(d), theme.rooms.length);
+  const roomNames = theme.rooms.slice(0, roomCount);
+
+  const rooms = roomNames.map((name,i)=>{
+    const angle = (i / roomCount) * Math.PI * 2;
+    const radius = i===0 ? 0 : 11;
+    return {
+      id:'r'+(i+1),
+      x: Math.round(Math.cos(angle)*radius),
+      z: Math.round(Math.sin(angle)*radius),
+      w: 6 + Math.round(Math.random()*3),
+      d: 6 + Math.round(Math.random()*3),
+      h: 2.5 + Math.random(),
+      color: pick(theme.palette),
+      label: name
+    };
+  });
+
+  const props = theme.props.map((p,i)=>{
+    const room = rooms[Math.min(i+1, rooms.length-1)] || rooms[0];
+    return {
+      id:'p'+(i+1),
+      x: room.x + Math.round((Math.random()*4-2)),
+      z: room.z + Math.round((Math.random()*4-2)),
+      shape:p.shape, size:p.size, color:p.color, label:p.label
+    };
+  });
+
+  // Recognize specific nouns from the description and add them as real props too
+  let extraCount = 0;
+  Object.keys(NOUN_PROPS).forEach(noun=>{
+    if(extraCount>=3) return;
+    if(new RegExp('\\b'+noun+'s?\\b','i').test(d) && !props.find(p=>p.label.toLowerCase().includes(noun))){
+      const np = NOUN_PROPS[noun];
+      const room = pick(rooms);
+      props.push({id:'p'+(props.length+1), x:room.x+Math.round(Math.random()*5-2.5), z:room.z+Math.round(Math.random()*5-2.5),
+        shape:np.shape, size:np.size, color:np.color, label:np.label});
+      extraCount++;
+    }
+  });
+
+  const target = extractTarget(d, theme);
+  const threat = extractThreat(d, theme);
+  const objective = theme.objective.replace('{target}', target).replace(' before {threat}.', threat ? ' before '+threat+'.' : '.').replace('{threat}', threat);
+  const title = titleFromDesc(desc, theme.fallbackTitle);
+
+  return {title, style, objective, ground:{w:44,d:44,color:'#20232f'}, rooms, props, player_start:{x:0,z:0}};
+}
+
+function localModifyPatch(spec, instruction){
+  const text = instruction.toLowerCase();
+  const patch = {title:null, objective:null, style:null, add_rooms:[], add_props:[], remove_ids:[], update_props:[]};
+  ['blocky','cartoon','stylized','realistic'].forEach(k=>{ if(text.includes(k)) patch.style=k; });
+
+  if(/remove|delete|get rid of/.test(text)){
+    const words = text.replace(/remove|delete|get rid of|the |a |an /g,'').trim();
+    const all = [...spec.rooms, ...spec.props];
+    const match = all.find(it=> words.includes(it.label.toLowerCase()) || it.label.toLowerCase().includes(words.split(' ')[0]||''));
+    if(match) patch.remove_ids.push(match.id);
+    else patch.objective = (spec.objective||'') + " (couldn't find that to remove)";
+    return patch;
+  }
+
+  if(/add/.test(text)){
+    const rawLabel = instruction.replace(/^.*add (a |an |the )?/i,'').replace(/\.$/,'');
+    const isRoomLike = /room|chamber|hall|vault|lab|quarters|bay|deck|wing/.test(text);
+    const jitter = ()=> Math.round((Math.random()*16-8));
+    // check for a recognized noun first, so "add a dragon" gets a proper dragon-shaped prop
+    const nounMatch = Object.keys(NOUN_PROPS).find(n=> new RegExp('\\b'+n+'\\b','i').test(text));
+    if(isRoomLike){
+      patch.add_rooms.push({id:'r'+Date.now(), x:jitter(), z:jitter(), w:6, d:6, h:3, color:randomColor(), label:capitalize(rawLabel)||"New Room"});
+    } else if(nounMatch){
+      const np = NOUN_PROPS[nounMatch];
+      patch.add_props.push({id:'p'+Date.now(), x:jitter(), z:jitter(), shape:np.shape, size:np.size, color:np.color, label:np.label});
+    } else {
+      const shapes=['box','sphere','cone','cylinder'];
+      patch.add_props.push({id:'p'+Date.now(), x:jitter(), z:jitter(), shape:pick(shapes), size:1+Math.random(), color:randomColor(), label:capitalize(rawLabel)||"New Thing"});
+    }
+    return patch;
+  }
+
+  if(/afraid|scared|hides|guard|patrol|attack/.test(text)){
+    patch.objective = (spec.objective||'') + ' (' + instruction + ')';
+    return patch;
+  }
+
+  patch.objective = (spec.objective||'') + ' — ' + instruction;
+  return patch;
+}
+
+function applyPatch(spec, patch){
+  const s = JSON.parse(JSON.stringify(spec));
+  if(patch.title) s.title = patch.title;
+  if(patch.objective) s.objective = patch.objective;
+  if(patch.style) s.style = patch.style;
+  const removeSet = new Set(patch.remove_ids||[]);
+  s.rooms = (s.rooms||[]).filter(r=>!removeSet.has(r.id));
+  s.props = (s.props||[]).filter(p=>!removeSet.has(p.id));
+  (patch.add_rooms||[]).forEach(r=>s.rooms.push(r));
+  (patch.add_props||[]).forEach(p=>s.props.push(p));
+  (patch.update_props||[]).forEach(u=>{
+    const p = s.props.find(pp=>pp.id===u.id);
+    if(p){ for(const k of ["x","z","color","label","size"]) if(u[k]!==null && u[k]!==undefined) p[k]=u[k]; }
+  });
+  return s;
+}
+
+/* ================= THREE.JS RUNTIME ================= */
+let renderer, scene, camera, player, keys={}, currentSpec=null, currentWorldRow=null;
+
+function initRuntime(){
+  try{
+    const wrap = document.getElementById('canvasWrap');
+    renderer = new THREE.WebGLRenderer({antialias:true});
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    wrap.insertBefore(renderer.domElement, wrap.firstChild);
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(60, wrap.clientWidth/wrap.clientHeight, 0.1, 500);
+    window.addEventListener('resize', ()=>{
+      if(!document.getElementById('view-play').classList.contains('active')) return;
+      camera.aspect = wrap.clientWidth/wrap.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    });
+    document.addEventListener('keydown', e=>keys[e.key.toLowerCase()]=true);
+    document.addEventListener('keyup', e=>keys[e.key.toLowerCase()]=false);
+    animate();
+  }catch(e){ console.error("initRuntime failed: " + ((e&&e.message)||String(e))); }
+}
+function shapeMesh(shape, size, color, flat){
+  const mat = new THREE.MeshStandardMaterial({color, flatShading:flat});
+  let geo;
+  if(shape==="sphere") geo = new THREE.SphereGeometry(size*0.5, flat?8:20, flat?6:16);
+  else if(shape==="cone") geo = new THREE.ConeGeometry(size*0.5, size, flat?6:20);
+  else if(shape==="cylinder") geo = new THREE.CylinderGeometry(size*0.5, size*0.5, size*1.4, flat?8:20);
+  else geo = new THREE.BoxGeometry(size,size,size);
+  return new THREE.Mesh(geo, mat);
+}
+function buildScene(spec){
+  currentSpec = spec;
+  const st = STYLES[spec.style] || STYLES.stylized;
+  scene.background = new THREE.Color(st.bg);
+  scene.fog = new THREE.Fog(st.fog, 20, 70);
+  while(scene.children.length) scene.remove(scene.children[0]);
+  scene.add(new THREE.AmbientLight(0xffffff, st.ambient));
+  const dl = new THREE.DirectionalLight(0xffffff, st.dir); dl.position.set(10,20,10); scene.add(dl);
+  const g = spec.ground || {w:40,d:40,color:"#20232f"};
+  const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(g.w,g.d), new THREE.MeshStandardMaterial({color:g.color, flatShading:st.flat}));
+  groundMesh.rotation.x = -Math.PI/2; scene.add(groundMesh);
+  (spec.rooms||[]).forEach(r=>{
+    const mat = new THREE.MeshStandardMaterial({color:r.color, transparent:true, opacity:0.28, flatShading:st.flat});
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(r.w,r.h,r.d), mat);
+    mesh.position.set(r.x, r.h/2, r.z); scene.add(mesh);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), new THREE.LineBasicMaterial({color:0x6ee7f9}));
+    edges.position.copy(mesh.position); scene.add(edges);
+  });
+  (spec.props||[]).forEach(p=>{
+    const mesh = shapeMesh(p.shape, p.size, p.color, st.flat);
+    mesh.position.set(p.x, p.size*0.5, p.z); scene.add(mesh);
+  });
+  const start = spec.player_start || {x:0,z:0};
+  player = buildAvatarMesh(currentAvatar(), spec.style);
+  player.position.set(start.x, 0.85, start.z);
+  scene.add(player);
+  document.getElementById('playTitle').textContent = spec.title || "Untitled world";
+  document.getElementById('playObjective').textContent = spec.objective || "";
+}
+function animate(){
+  requestAnimationFrame(animate);
+  if(player && document.getElementById('view-play').classList.contains('active')){
+    const speed=0.12; let dx=0,dz=0;
+    if(keys['w']||keys['arrowup']) dz-=speed;
+    if(keys['s']||keys['arrowdown']) dz+=speed;
+    if(keys['a']||keys['arrowleft']) dx-=speed;
+    if(keys['d']||keys['arrowright']) dx+=speed;
+    player.position.x = THREE.MathUtils.clamp(player.position.x+dx,-19,19);
+    player.position.z = THREE.MathUtils.clamp(player.position.z+dz,-19,19);
+    camera.position.set(player.position.x, player.position.y+7, player.position.z+9);
+    camera.lookAt(player.position.x, player.position.y, player.position.z);
+  }
+  if(renderer && scene && camera) renderer.render(scene, camera);
+}
+
+/* ================= VIEW WIRING ================= */
+function showView(name){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.navbtn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  const nb = document.querySelector('.navbtn[data-view="'+name+'"]');
+  if(nb) nb.classList.add('active');
+  if(name==='worlds'){ renderHomeHeader(); renderWorldsList(); }
+  if(name==='you') renderAccountView();
+  if(name==='play'){
+    setTimeout(()=>{
+      const wrap = document.getElementById('canvasWrap');
+      camera.aspect = wrap.clientWidth/wrap.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    },0);
+  }
+}
+document.querySelectorAll('.navbtn').forEach(b=>b.addEventListener('click', ()=>{ if(!b.disabled) showView(b.dataset.view); }));
+document.getElementById('backBtn').addEventListener('click', ()=>showView('worlds'));
+document.getElementById('homeCreateBtn').addEventListener('click', ()=>{ if(!isGuest) showView('create'); });
+
+const styleGrid = document.getElementById('styleGrid');
+Object.entries(STYLES).forEach(([key,s])=>{
+  const b = document.createElement('div');
+  b.className = 'stylebtn'+(key===selectedStyle?' sel':'');
+  b.innerHTML = `<b>${s.label}</b>${s.desc}`;
+  b.addEventListener('click', ()=>{
+    selectedStyle = key;
+    document.querySelectorAll('.stylebtn').forEach(x=>x.classList.remove('sel'));
+    b.classList.add('sel');
+  });
+  styleGrid.appendChild(b);
+});
+
+/* generate */
+document.getElementById('genBtn').addEventListener('click', async ()=>{
+  if(isGuest){ showView('worlds'); return; }
+  const desc = document.getElementById('desc').value.trim();
+  if(!desc){ document.getElementById('genStatus').textContent = "Describe a world first."; return; }
+  const btn = document.getElementById('genBtn'), status = document.getElementById('genStatus');
+  btn.disabled = true;
+  status.innerHTML = "Generating world…<div class='orb'></div>";
+  const spec = buildLocalSpec(desc, selectedStyle);
+  btn.disabled = false;
+  status.textContent = '';
+  try{
+    currentWorldRow = await createWorldRow(spec);
+    buildScene(spec);
+    showView('play');
+    updatePublicToggleLabel();
+  }catch(renderErr){
+    console.error("Create/render failed: " + ((renderErr&&renderErr.message)||String(renderErr)));
+    status.textContent = "Something went wrong saving/rendering that world.";
+  }
+});
+
+/* modify */
+document.getElementById('modBtn').addEventListener('click', doModify);
+document.getElementById('modInput').addEventListener('keydown', e=>{ if(e.key==='Enter') doModify(); });
+async function doModify(){
+  if(isGuest) return;
+  const input = document.getElementById('modInput');
+  const instruction = input.value.trim();
+  if(!instruction || !currentSpec) return;
+  input.value = '';
+  document.getElementById('playObjective').textContent = "Applying: " + instruction + " …";
+  const patch = localModifyPatch(currentSpec, instruction);
+  try{
+    const newSpec = applyPatch(currentSpec, patch);
+    if(currentWorldRow) currentWorldRow = await updateWorldRow(currentWorldRow, newSpec);
+    buildScene(newSpec);
+  }catch(renderErr){
+    document.getElementById('playObjective').textContent = currentSpec.objective || "";
+    console.error("Applying patch failed: " + ((renderErr&&renderErr.message)||String(renderErr)));
+    alert("Couldn't apply that change. Try rephrasing it.");
+  }
+}
+
+/* save (explicit re-save button, in case someone wants a manual checkpoint) */
+document.getElementById('saveBtn').addEventListener('click', async ()=>{
+  if(isGuest || !currentWorldRow) return;
+  const b = document.getElementById('saveBtn'); const old = b.textContent;
+  try{
+    currentWorldRow = await updateWorldRow(currentWorldRow, currentSpec);
+    b.textContent = "Saved ✓";
+  }catch(e){ b.textContent = "Failed"; console.error((e&&e.message)||String(e)); }
+  setTimeout(()=>b.textContent=old, 1200);
+});
+
+/* public toggle */
+function updatePublicToggleLabel(){
+  const btn = document.getElementById('publicToggleBtn');
+  if(isGuest || !currentWorldRow){ btn.style.display='none'; return; }
+  btn.style.display='inline-block';
+  btn.textContent = currentWorldRow.is_public ? "Public ✓" : "Make public";
+}
+document.getElementById('publicToggleBtn').addEventListener('click', async ()=>{
+  if(isGuest || !currentWorldRow) return;
+  try{ currentWorldRow = await togglePublic(currentWorldRow); updatePublicToggleLabel(); }
+  catch(e){ console.error((e&&e.message)||String(e)); }
+});
+
+/* home + worlds list */
+function renderHomeHeader(){
+  document.getElementById('homeAvatarChip').style.background = currentAvatar().bodyColor;
+  if(isGuest){
+    document.getElementById('homeGreeting').textContent = "Browsing as guest";
+    document.getElementById('homeSub').textContent = "Public worlds";
+    document.getElementById('homeCreateBtn').style.display = 'none';
+  } else {
+    const name = profile ? profile.username : "there";
+    const num = profile ? " #" + profile.account_number : "";
+    document.getElementById('homeGreeting').textContent = "Welcome back, " + name + num;
+    document.getElementById('homeSub').textContent = "Your worlds";
+    document.getElementById('homeCreateBtn').style.display = 'inline-block';
+  }
+}
+async function renderWorldsList(){
+  const list = document.getElementById('worldsList');
+  list.innerHTML = "<div class='empty'>Loading…</div>";
+  let rows = [];
+  try{ rows = await listWorlds(); }catch(e){ console.error((e&&e.message)||String(e)); }
+  if(!rows.length){
+    list.innerHTML = isGuest
+      ? "<div class='empty'>No public worlds yet.<br>Once account holders mark a world public, it'll show up here.</div>"
+      : "<div class='empty'>No worlds yet.<br>Go to Create to build your first one.</div>";
+    return;
+  }
+  list.innerHTML = '';
+  rows.forEach(row=>{
+    const card = document.createElement('div');
+    card.className = 'projcard';
+    card.innerHTML = `<div class="meta"><div class="t">${row.title}</div>
+      <div class="s">${(row.versions||[]).length} version${(row.versions||[]).length===1?'':'s'} · ${row.style}${row.is_public?' · public':''}</div></div>
+      <div class="rowbtns"><button class="smbtn">Play</button></div>`;
+    card.querySelector('button').addEventListener('click', ()=>{
+      currentWorldRow = row;
+      buildScene(row.spec);
+      showView('play');
+      updatePublicToggleLabel();
+    });
+    list.appendChild(card);
+  });
+}
+
+/* ================= ACCOUNT VIEW ================= */
+function renderAccountView(){
+  if(!previewRenderer) initAvatarPreview(); else refreshAvatarPreview();
+  if(isGuest){
+    document.getElementById('avatarControls').style.display = 'none';
+    document.getElementById('accountFields').style.display = 'none';
+    document.getElementById('saveAccountBtn').style.display = 'none';
+    document.getElementById('deleteAccountBtn').style.display = 'none';
+    document.getElementById('acctIdBadge').style.display = 'none';
+    document.getElementById('guestNotice').style.display = 'block';
+    document.getElementById('avatarNote').textContent = "Guests use the default look and can't customize.";
+    return;
+  }
+  document.getElementById('avatarControls').style.display = 'block';
+  document.getElementById('accountFields').style.display = 'block';
+  document.getElementById('saveAccountBtn').style.display = 'block';
+  document.getElementById('deleteAccountBtn').style.display = 'inline-block';
+  document.getElementById('guestNotice').style.display = 'none';
+  document.getElementById('avatarNote').textContent = "Persistent identity — same items, restyled per world.";
+  document.getElementById('accountUsername').value = profile.username;
+  document.getElementById('acctEmail').textContent = session.user.email;
+  const badge = document.getElementById('acctIdBadge');
+  badge.style.display = 'inline-block';
+  badge.textContent = "#" + profile.account_number;
+  buildSwatchRow('bodyColorRow', BODY_COLORS, 'bodyColor');
+  buildSwatchRow('accentColorRow', ACCENT_COLORS, 'accent');
+  buildOptionRow('headShapeRow', HEAD_SHAPES, 'headShape');
+  buildOptionRow('accessoryRow', ACCESSORIES, 'accessory');
+}
+document.getElementById('saveAccountBtn').addEventListener('click', async ()=>{
+  const st = document.getElementById('accountStatus');
+  const name = document.getElementById('accountUsername').value.trim();
+  try{
+    if(name && name !== profile.username) await saveProfile({username:name});
+    st.textContent = "Saved.";
+  }catch(e){ st.textContent = "Couldn't save: " + ((e&&e.message)||String(e)); }
+  setTimeout(()=>st.textContent='', 2000);
+  renderHomeHeader();
+});
+document.getElementById('signOutBtn').addEventListener('click', async ()=>{
+  if(!isGuest) await sb.auth.signOut();
+  session=null; profile=null; isGuest=false;
+  showAuthGate();
+});
+document.getElementById('deleteAccountBtn').addEventListener('click', async ()=>{
+  if(!confirm("This prototype can't fully delete your Supabase Auth login from the browser — it will sign you out. Continue?")) return;
+  await sb.auth.signOut();
+  session=null; profile=null; isGuest=false;
+  showAuthGate();
+});
+
+/* ================= AUTH GATE ================= */
+document.querySelectorAll('.pwToggle').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const target = document.getElementById(btn.dataset.target);
+    const showing = target.type === 'text';
+    target.type = showing ? 'password' : 'text';
+    btn.textContent = showing ? 'Show' : 'Hide';
+  });
+});
+
+document.getElementById('tabSignup').addEventListener('click', ()=>{
+  document.getElementById('tabSignup').classList.add('sel');
+  document.getElementById('tabLogin').classList.remove('sel');
+  document.getElementById('signupForm').style.display = 'block';
+  document.getElementById('loginForm').style.display = 'none';
+});
+document.getElementById('tabLogin').addEventListener('click', ()=>{
+  document.getElementById('tabLogin').classList.add('sel');
+  document.getElementById('tabSignup').classList.remove('sel');
+  document.getElementById('loginForm').style.display = 'block';
+  document.getElementById('signupForm').style.display = 'none';
+});
+
+document.getElementById('authCreateBtn').addEventListener('click', async ()=>{
+  const err = document.getElementById('authError'); err.style.color = '#f87171'; err.textContent = '';
+  const username = document.getElementById('suUsername').value.trim();
+  const email = document.getElementById('suEmail').value.trim();
+  const gender = document.getElementById('suGender').value;
+  const birthdate = document.getElementById('suBirthdate').value;
+  const password = document.getElementById('suPassword').value;
+  const password2 = document.getElementById('suPassword2').value;
+  if(!username || !email || !password){ err.textContent = "Username, email and password are required."; return; }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ err.textContent = "Enter a valid email address."; return; }
+  if(password.length < 8){ err.textContent = "Password must be at least 8 characters."; return; }
+  if(password !== password2){ err.textContent = "Passwords don't match."; return; }
+  const btn = document.getElementById('authCreateBtn'); btn.disabled = true; btn.querySelector('.btnLabel').textContent = "Creating…";
+  try{
+    const { data, error } = await sb.auth.signUp({
+      email, password,
+      options: { data: { username, gender, birthdate } }
+    });
+    if(error) throw error;
+    if(!data.session){
+      err.style.color = '#4ade80';
+      err.textContent = "Account created — check " + email + " for a confirmation link, then sign in below.";
+      document.getElementById('tabLogin').click();
+      document.getElementById('liEmail').value = email;
+    } else {
+      session = data.session;
+      await loadProfile();
+      enterApp();
+    }
+  }catch(e){
+    err.style.color = '#f87171';
+    const msg = (e && e.message) ? e.message : '';
+    if(/duplicate|already registered|already exists/i.test(msg)) err.textContent = "That username or email is already taken.";
+    else err.textContent = msg || "Couldn't create that account.";
+  }
+  btn.disabled = false; btn.querySelector('.btnLabel').textContent = "Create account";
+});
+
+document.getElementById('authLoginBtn').addEventListener('click', async ()=>{
+  const err = document.getElementById('authError'); err.textContent = ''; err.style.color = '#f87171';
+  document.getElementById('resendConfirmBtn').style.display = 'none';
+  const email = document.getElementById('liEmail').value.trim();
+  const password = document.getElementById('liPassword').value;
+  if(!email || !password){ err.textContent = "Enter your email and password."; return; }
+  const btn = document.getElementById('authLoginBtn'); btn.disabled = true; btn.querySelector('.btnLabel').textContent = "Signing in…";
+  try{
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if(error) throw error;
+    session = data.session;
+    await loadProfile();
+    enterApp();
+  }catch(e){
+    const msg = (e && e.message) ? e.message : "Couldn't sign in.";
+    err.textContent = msg;
+    if(/email not confirmed|confirm/i.test(msg)) document.getElementById('resendConfirmBtn').style.display = 'block';
+  }
+  btn.disabled = false; btn.querySelector('.btnLabel').textContent = "Sign in";
+});
+
+document.getElementById('resendConfirmBtn').addEventListener('click', async ()=>{
+  const err = document.getElementById('authError');
+  const email = document.getElementById('liEmail').value.trim();
+  if(!email){ err.textContent = "Enter your email above first."; return; }
+  try{
+    const { error } = await sb.auth.resend({ type:'signup', email });
+    if(error) throw error;
+    err.style.color = '#4ade80';
+    err.textContent = "Confirmation email resent to " + email + ".";
+  }catch(e){
+    err.style.color = '#f87171';
+    err.textContent = (e && e.message) ? e.message : "Couldn't resend that.";
+  }
+});
+
+document.getElementById('forgotPasswordLink').addEventListener('click', async (ev)=>{
+  ev.preventDefault();
+  const err = document.getElementById('authError');
+  const email = document.getElementById('liEmail').value.trim();
+  if(!email){ err.style.color = '#f87171'; err.textContent = "Enter your email above first, then click Forgot password."; return; }
+  try{
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.href });
+    if(error) throw error;
+    err.style.color = '#4ade80';
+    err.textContent = "Password reset email sent to " + email + ".";
+  }catch(e){
+    err.style.color = '#f87171';
+    err.textContent = (e && e.message) ? e.message : "Couldn't send reset email.";
+  }
+});
+
+document.getElementById('googleBtn').addEventListener('click', async ()=>{
+  const err = document.getElementById('authError'); err.style.color = '#f87171';
+  try{
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.href }
+    });
+    if(error) throw error;
+    // browser navigates away to Google here; nothing else to do until redirect back
+  }catch(e){
+    err.textContent = (e && e.message) ? e.message : "Google sign-in isn't configured yet for this project.";
+  }
+});
+
+document.getElementById('guestBtn').addEventListener('click', ()=>{
+  isGuest = true; session = null; profile = null;
+  enterApp();
+});
+
+function showAuthGate(){
+  document.getElementById('nav').style.display = 'none';
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-auth').classList.add('active');
+}
+function enterApp(){
+  document.getElementById('nav').style.display = 'flex';
+  document.getElementById('navCreate').disabled = isGuest;
+  renderHomeHeader();
+  showView('worlds');
+}
+
+/* ================= BOOT ================= */
+initRuntime();
+(async ()=>{
+  try{
+    const { data } = await sb.auth.getSession();
+    if(data && data.session){
+      session = data.session;
+      await loadProfile();
+      enterApp();
+    } else {
+      showAuthGate();
+    }
+  }catch(e){
+    console.error("Boot failed: " + ((e&&e.message)||String(e)));
+    showAuthGate();
+  }
+})();
+</script>
+</body>
+</html>
